@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brightwild Activity Scheduler</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+        
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .logo::before {
+            content: "🌊";
+            font-size: 1.8rem;
+        }
+        
+        .date-picker {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(238, 90, 36, 0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(238, 90, 36, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            box-shadow: 0 4px 15px rgba(116, 185, 255, 0.3);
+        }
+        
+        .btn-secondary:hover {
+            box-shadow: 0 6px 20px rgba(116, 185, 255, 0.4);
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        
+        .schedule-grid {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .time-header {
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .time-label {
+            font-weight: 600;
+            color: #4a5568;
+            text-align: center;
+            padding: 0.5rem;
+        }
+        
+        .schedule-column {
+            font-weight: 600;
+            color: #2d3748;
+            text-align: center;
+            padding: 0.5rem;
+            background: linear-gradient(135deg, #f7fafc, #edf2f7);
+            border-radius: 6px;
+        }
+        
+        .time-slot {
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 1rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .time-slot-label {
+            color: #718096;
+            font-size: 0.875rem;
+            padding: 0.75rem 0.5rem;
+            text-align: center;
+            border-right: 1px solid #e2e8f0;
+        }
+        
+        .time-slot-content {
+            padding: 0.75rem;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8fafc;
+        }
+        
+        .time-slot-content:hover {
+            border-color: #74b9ff;
+            background: #e3f2fd;
+            transform: translateY(-1px);
+        }
+        
+        .time-slot-content.booked {
+            background: linear-gradient(135deg, #ff7675, #e84393);
+            color: white;
+            cursor: default;
+        }
+        
+        .time-slot-content.booked:hover {
+            transform: none;
+            border-color: transparent;
+        }
+        
+        .booking-info {
+            text-align: center;
+        }
+        
+        .booking-title {
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+        
+        .booking-guest {
+            font-size: 0.75rem;
+            opacity: 0.9;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        .modal-header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        
+        .modal-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+        }
+        
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: #4a5568;
+        }
+        
+        .form-input, .form-select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: #74b9ff;
+            box-shadow: 0 0 0 3px rgba(116, 185, 255, 0.1);
+        }
+        
+        .time-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        
+        .amount-display {
+            background: linear-gradient(135deg, #00b894, #00a085);
+            color: white;
+            padding: 1rem;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin: 1rem 0;
+        }
+        
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 2rem;
+        }
+        
+        .btn-cancel {
+            background: #718096;
+            box-shadow: none;
+        }
+        
+        .btn-cancel:hover {
+            background: #4a5568;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .time-inputs {
+                grid-template-columns: 1fr;
+            }
+            
+            .modal-actions {
+                flex-direction: column;
+            }
+            
+            .schedule-grid {
+                padding: 1rem;
+            }
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #718096;
+            font-style: italic;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #718096;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">Brightwild Activity Scheduler</div>
+        <div class="date-picker">
+            <input type="date" id="currentDate" class="form-input" style="width: auto;">
+            <button class="btn btn-secondary" onclick="refreshSchedule()">Refresh</button>
+            <button class="btn" onclick="openBookingModal()">+ Add Activity</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="schedule-grid">
+            <div class="time-header">
+                <div class="time-label">Time</div>
+                <div class="schedule-column">Today's Schedule</div>
+            </div>
+            
+            <div id="scheduleContent" class="loading">
+                Loading schedule...
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Book New Activity</h2>
+                <p id="selectedTimeDisplay" style="color: #718096;"></p>
+            </div>
+            
+            <form id="bookingForm">
+                <div class="form-group">
+                    <label class="form-label">Activity</label>
+                    <select id="activitySelect" class="form-select" required>
+                        <option value="">Select an activity...</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Date</label>
+                    <input type="date" id="bookingDate" class="form-input" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Time</label>
+                    <div class="time-inputs">
+                        <input type="time" id="startTime" class="form-input" required step="900">
+                        <input type="time" id="endTime" class="form-input" required step="900">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Guest Name</label>
+                    <input type="text" id="guestName" class="form-input" placeholder="Enter guest name" required>
+                </div>
+                
+                <div class="amount-display" id="amountDisplay">
+                    $0.00
+                </div>
+                
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="closeBookingModal()">Cancel</button>
+                    <button type="submit" class="btn">Book Activity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let activities = [];
+        let bookings = [];
+        let currentDate = new Date().toISOString().split('T')[0];
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('currentDate').value = currentDate;
+            loadActivities();
+            loadBookings();
+            
+            // Set up event listeners
+            document.getElementById('activitySelect').addEventListener('change', updateAmount);
+            document.getElementById('startTime').addEventListener('change', updateAmount);
+            document.getElementById('endTime').addEventListener('change', updateAmount);
+            document.getElementById('currentDate').addEventListener('change', function(e) {
+                currentDate = e.target.value;
+                loadBookings();
+            });
+            
+            document.getElementById('bookingForm').addEventListener('submit', submitBooking);
+        });
+
+        async function loadActivities() {
+            try {
+                const response = await fetch('/api/activities');
+                activities = await response.json();
+                
+                const select = document.getElementById('activitySelect');
+                select.innerHTML = '<option value="">Select an activity...</option>';
+                
+                activities.forEach(activity => {
+                    const option = document.createElement('option');
+                    option.value = activity.id;
+                    option.textContent = `${activity.title} ($${activity.default_rate}/hr)`;
+                    option.dataset.rate = activity.default_rate;
+                    option.dataset.duration = activity.default_duration;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading activities:', error);
+            }
+        }
+
+        async function loadBookings() {
+            try {
+                const response = await fetch(`/api/bookings?date=${currentDate}`);
+                bookings = await response.json();
+                renderSchedule();
+            } catch (error) {
+                console.error('Error loading bookings:', error);
+                document.getElementById('scheduleContent').innerHTML = 
+                    '<div class="empty-state">Error loading schedule</div>';
+            }
+        }
+
+        function renderSchedule() {
+            const container = document.getElementById('scheduleContent');
+            container.innerHTML = '';
+            
+            // Generate time slots from 6 AM to 10 PM in 15-minute intervals
+            for (let hour = 6; hour <= 22; hour++) {
+                for (let minute = 0; minute < 60; minute += 15) {
+                    const timeSlot = document.createElement('div');
+                    timeSlot.className = 'time-slot';
+                    
+                    const timeLabel = document.createElement('div');
+                    timeLabel.className = 'time-slot-label';
+                    const displayTime = formatTime(hour, minute);
+                    timeLabel.textContent = displayTime;
+                    
+                    const content = document.createElement('div');
+                    content.className = 'time-slot-content';
+                    content.dataset.time = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+                    
+                    // Check if this time slot is booked
+                    const booking = findBookingAtTime(hour, minute);
+                    if (booking) {
+                        content.classList.add('booked');
+                        content.innerHTML = `
+                            <div class="booking-info">
+                                <div class="booking-title">${booking.activity_title}</div>
+                                <div class="booking-guest">${booking.guest_name} - $${booking.amount_due}</div>
+                            </div>
+                        `;
+                        content.onclick = () => showBookingDetails(booking);
+                    } else {
+                        content.innerHTML = '<div class="empty-state">Available</div>';
+                        content.onclick = () => openBookingModal(displayTime);
+                    }
+                    
+                    timeSlot.appendChild(timeLabel);
+                    timeSlot.appendChild(content);
+                    container.appendChild(timeSlot);
+                }
+            }
+        }
+
+        function findBookingAtTime(hour, minute) {
+            const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+            return bookings.find(booking => {
+                return timeString >= booking.start_time && timeString < booking.end_time;
+            });
+        }
+
+        function formatTime(hour, minute) {
+            const period = hour >= 12 ? 'PM' : 'AM';
+            const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
+            return `${displayHour}:${minute.toString().padStart(2, '0')} ${period}`;
+        }
+
+        function openBookingModal(selectedTime = '') {
+            document.getElementById('bookingDate').value = currentDate;
+            if (selectedTime) {
+                document.getElementById('selectedTimeDisplay').textContent = `Booking for ${selectedTime}`;
+                // Convert back to 24-hour format for input
+                const time24 = convert12to24(selectedTime);
+                document.getElementById('startTime').value = time24;
+                // Set end time based on default activity duration when activity is selected
+                updateEndTime();
+            }
+            document.getElementById('bookingModal').style.display = 'block';
+        }
+
+        function closeBookingModal() {
+            document.getElementById('bookingModal').style.display = 'none';
+            document.getElementById('bookingForm').reset();
+            document.getElementById('amountDisplay').textContent = '$0.00';
+        }
+
+        function convert12to24(time12) {
+            const [time, period] = time12.split(' ');
+            let [hour, minute] = time.split(':');
+            hour = parseInt(hour);
+            
+            if (period === 'PM' && hour !== 12) {
+                hour += 12;
+            } else if (period === 'AM' && hour === 12) {
+                hour = 0;
+            }
+            
+            return `${hour.toString().padStart(2, '0')}:${minute}`;
+        }
+
+        function updateEndTime() {
+            const activitySelect = document.getElementById('activitySelect');
+            const startTime = document.getElementById('startTime').value;
+            
+            if (activitySelect.value && startTime) {
+                const selectedOption = activitySelect.options[activitySelect.selectedIndex];
+                const duration = parseInt(selectedOption.dataset.duration);
+                
+                if (duration) {
+                    const [hours, minutes] = startTime.split(':').map(Number);
+                    const startDate = new Date(2000, 0, 1, hours, minutes);
+                    const endDate = new Date(startDate.getTime() + duration * 60000);
+                    
+                    const endHours = endDate.getHours().toString().padStart(2, '0');
+                    const endMinutes = endDate.getMinutes().toString().padStart(2, '0');
+                    
+                    document.getElementById('endTime').value = `${endHours}:${endMinutes}`;
+                }
+            }
+            updateAmount();
+        }
+
+        function updateAmount() {
+            const activitySelect = document.getElementById('activitySelect');
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            
+            if (activitySelect.value && startTime && endTime) {
+                const selectedOption = activitySelect.options[activitySelect.selectedIndex];
+                const hourlyRate = parseFloat(selectedOption.dataset.rate);
+                
+                const [startHours, startMinutes] = startTime.split(':').map(Number);
+                const [endHours, endMinutes] = endTime.split(':').map(Number);
+                
+                const startDate = new Date(2000, 0, 1, startHours, startMinutes);
+                const endDate = new Date(2000, 0, 1, endHours, endMinutes);
+                
+                if (endDate > startDate) {
+                    const durationMs = endDate - startDate;
+                    const durationHours = durationMs / (1000 * 60 * 60);
+                    const amount = (hourlyRate * durationHours).toFixed(2);
+                    
+                    document.getElementById('amountDisplay').textContent = `$${amount}`;
+                } else {
+                    document.getElementById('amountDisplay').textContent = '$0.00';
+                }
+            } else {
+                document.getElementById('amountDisplay').textContent = '$0.00';
+            }
+        }
+
+        // Update end time when activity is selected
+        document.getElementById('activitySelect').addEventListener('change', updateEndTime);
+
+        async function submitBooking(e) {
+            e.preventDefault();
+            
+            const formData = {
+                activity_id: parseInt(document.getElementById('activitySelect').value),
+                date: document.getElementById('bookingDate').value,
+                start_time: document.getElementById('startTime').value,
+                end_time: document.getElementById('endTime').value,
+                guest_name: document.getElementById('guestName').value,
+                amount_due: parseFloat(document.getElementById('amountDisplay').textContent.replace('$', ''))
+            };
+            
+            try {
+                const response = await fetch('/api/bookings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    closeBookingModal();
+                    loadBookings(); // Refresh the schedule
+                } else {
+                    alert('Error creating booking: ' + result.error);
+                }
+            } catch (error) {
+                console.error('Error submitting booking:', error);
+                alert('Error submitting booking');
+            }
+        }
+
+        function refreshSchedule() {
+            loadBookings();
+        }
+
+        function showBookingDetails(booking) {
+            alert(`Booking Details:\nActivity: ${booking.activity_title}\nGuest: ${booking.guest_name}\nTime: ${booking.start_time} - ${booking.end_time}\nAmount: $${booking.amount_due}`);
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('bookingModal');
+            if (event.target === modal) {
+                closeBookingModal();
+            }
+        }
+    </script>
+</body>
+</html>
