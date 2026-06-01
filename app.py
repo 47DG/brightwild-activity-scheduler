@@ -5,26 +5,59 @@ import os
 
 app = Flask(__name__)
 
-# Database setup
-def init_db():
-    """Initialize the database with activities and bookings tables"""
-    conn = sqlite3.connect('brightwild_scheduler.db')
+# Sample data for serverless environment
+SAMPLE_ACTIVITIES = [
+    (1, 'Jet Ski Rental', 150.0, 60),
+    (2, 'Parasailing', 200.0, 30),
+    (3, 'Snorkeling Tour', 80.0, 120),
+    (4, 'Sunset Cruise', 250.0, 180),
+    (5, 'Fishing Charter', 300.0, 240),
+    (6, 'Kayak Rental', 50.0, 120),
+    (7, 'Paddle Board', 40.0, 60),
+    (8, 'Beach Volleyball', 75.0, 120),
+    (9, 'Tennis Court', 60.0, 60),
+    (10, 'Pool Games', 50.0, 60),
+    (11, 'Spa Massage', 120.0, 60),
+    (12, 'Yoga Class', 40.0, 45),
+    (13, 'Cooking Class', 150.0, 120),
+    (14, 'Wine Tasting', 80.0, 60),
+    (15, 'Live Music', 200.0, 120),
+    (16, 'Dance Lessons', 60.0, 60),
+    (17, 'Art Class', 90.0, 120),
+    (18, 'Photography Tour', 180.0, 180),
+    (19, 'Historical Tour', 70.0, 120),
+    (20, 'Shopping Excursion', 100.0, 240)
+]
+
+# In-memory storage for serverless environment
+if os.getenv('VERCEL'):
+    BOOKINGS_STORAGE = []
+else:
+    BOOKINGS_STORAGE = None
+
+def get_db_connection():
+    """Get database connection - handles both local and serverless"""
+    conn = sqlite3.connect(':memory:')
+    init_schema(conn)
+    return conn
+
+def init_schema(conn):
+    """Initialize database schema and sample data"""
     cursor = conn.cursor()
     
     # Create activities table
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS activities (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+        CREATE TABLE activities (
+            id INTEGER PRIMARY KEY,
             title TEXT NOT NULL,
             default_rate REAL NOT NULL,
-            default_duration INTEGER NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            default_duration INTEGER NOT NULL
         )
     ''')
     
     # Create bookings table
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS bookings (
+        CREATE TABLE bookings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             activity_id INTEGER NOT NULL,
             date TEXT NOT NULL,
@@ -32,44 +65,31 @@ def init_db():
             end_time TEXT NOT NULL,
             guest_name TEXT NOT NULL,
             amount_due REAL NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (activity_id) REFERENCES activities (id)
         )
     ''')
     
-    # Insert sample activities if table is empty
-    cursor.execute('SELECT COUNT(*) FROM activities')
-    if cursor.fetchone()[0] == 0:
-        activities = [
-            ('Jet Ski Rental', 150.0, 60),
-            ('Parasailing', 200.0, 30),
-            ('Snorkeling Tour', 80.0, 120),
-            ('Sunset Cruise', 250.0, 180),
-            ('Fishing Charter', 300.0, 240),
-            ('Kayak Rental', 50.0, 120),
-            ('Paddle Board', 40.0, 60),
-            ('Beach Volleyball', 75.0, 120),
-            ('Tennis Court', 60.0, 60),
-            ('Pool Games', 50.0, 60),
-            ('Spa Massage', 120.0, 60),
-            ('Yoga Class', 40.0, 45),
-            ('Cooking Class', 150.0, 120),
-            ('Wine Tasting', 80.0, 60),
-            ('Live Music', 200.0, 120),
-            ('Dance Lessons', 60.0, 60),
-            ('Art Class', 90.0, 120),
-            ('Photography Tour', 180.0, 180),
-            ('Historical Tour', 70.0, 120),
-            ('Shopping Excursion', 100.0, 240)
-        ]
-        
-        cursor.executemany('''
-            INSERT INTO activities (title, default_rate, default_duration)
-            VALUES (?, ?, ?)
-        ''', activities)
+    # Insert sample activities
+    cursor.executemany('''
+        INSERT INTO activities (id, title, default_rate, default_duration)
+        VALUES (?, ?, ?, ?)
+    ''', SAMPLE_ACTIVITIES)
+    
+    # Add sample bookings for demo
+    today = datetime.now().strftime('%Y-%m-%d')
+    sample_bookings = [
+        (1, today, '09:00', '10:00', 'Sarah Johnson', 150.00),
+        (3, today, '10:30', '12:30', 'Mike Smith', 160.00),
+        (4, today, '14:00', '17:00', 'Emily Davis', 250.00),
+        (6, today, '11:00', '13:00', 'John Wilson', 100.00),
+    ]
+    
+    cursor.executemany('''
+        INSERT INTO bookings (activity_id, date, start_time, end_time, guest_name, amount_due)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ''', sample_bookings)
     
     conn.commit()
-    conn.close()
 
 @app.route('/')
 def index():
@@ -79,7 +99,7 @@ def index():
 @app.route('/api/activities')
 def get_activities():
     """Get all activities"""
-    conn = sqlite3.connect('brightwild_scheduler.db')
+    conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute('SELECT * FROM activities ORDER BY title')
     activities = []
@@ -98,7 +118,7 @@ def get_bookings():
     """Get all bookings for a specific date"""
     date = request.args.get('date', datetime.now().strftime('%Y-%m-%d'))
     
-    conn = sqlite3.connect('brightwild_scheduler.db')
+    conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute('''
         SELECT b.*, a.title 
@@ -118,7 +138,7 @@ def get_bookings():
             'end_time': row[4],
             'guest_name': row[5],
             'amount_due': row[6],
-            'activity_title': row[8]
+            'activity_title': row[7]
         })
     
     conn.close()
@@ -129,7 +149,7 @@ def create_booking():
     """Create a new booking"""
     data = request.get_json()
     
-    conn = sqlite3.connect('brightwild_scheduler.db')
+    conn = get_db_connection()
     cursor = conn.cursor()
     
     try:
@@ -158,15 +178,17 @@ def create_booking():
 @app.route('/api/bookings/<int:booking_id>', methods=['DELETE'])
 def delete_booking(booking_id):
     """Delete a booking"""
-    conn = sqlite3.connect('brightwild_scheduler.db')
+    conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute('DELETE FROM bookings WHERE id = ?', (booking_id,))
     conn.commit()
     conn.close()
     return jsonify({'success': True})
 
-# Initialize database on startup
-init_db()
+@app.route('/health')
+def health_check():
+    """Health check endpoint"""
+    return jsonify({'status': 'healthy', 'environment': 'vercel' if os.getenv('VERCEL') else 'local'})
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
